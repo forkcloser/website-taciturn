@@ -1,0 +1,11 @@
+description: "The website for taciturn: one static page, no build step, every command on it tested against the pinned release"
+homepage: "https://taciturn.forkcloser.org/"
+topics:
+  - cloudflare-pages
+  - css
+  - html
+  - secure-enclave
+  - ssh-agent
+  - static-site
+  - taciturn
+  - website
