@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>taciturn</title>
-  <meta name="description" content="An ssh-agent for keys in the Mac's Secure Enclave, with a per-key policy and an audit log, for unattended sessions.">
+  <meta name="description" content="An ssh-agent for keys held by the Mac's Secure Enclave, or encrypted to it, with a per-key policy and an audit log, for unattended sessions.">
   <link rel="canonical" href="https://taciturn.forkcloser.org/">
   <meta name="theme-color" content="#fbf8f2" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1d1a16" media="(prefers-color-scheme: dark)">
@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <meta property="og:url" content="https://taciturn.forkcloser.org/">
   <meta property="og:title" content="taciturn">
-  <meta property="og:description" content="An ssh-agent for keys in the Mac's Secure Enclave, with a per-key policy and an audit log, for unattended sessions.">
+  <meta property="og:description" content="An ssh-agent for keys held by the Mac's Secure Enclave, or encrypted to it, with a per-key policy and an audit log, for unattended sessions.">
   <script src="forkcloser.js" defer></script>
 </head>
 <body>
@@ -45,14 +45,14 @@
 
 <div class="wrap hero">
   <div>
-    <h1>An ssh-agent for keys in the Mac's Secure Enclave.</h1>
-    <p class="lede">For unattended work, a coding agent pushing and signing as a bot: the key cannot leave the Mac, and a policy says what it signs.</p>
-    <p class="meta"><a href="https://github.com/forkcloser/taciturn/releases/tag/v0.4.0">v0.4.0</a> · MIT · Apple silicon, macOS 15 or later · <a href="#install">Install</a></p>
+    <h1>An ssh-agent for keys held by the Mac's Secure Enclave, or encrypted to it.</h1>
+    <p class="lede">For unattended work, a coding agent pushing and signing as a bot: no key is used without this Mac's Enclave, and a policy says what it signs.</p>
+    <p class="meta"><a href="https://github.com/forkcloser/taciturn/releases/tag/v0.5.0">v0.5.0</a> · MIT · Apple silicon, macOS 15 or later · <a href="#install">Install</a></p>
   </div>
 
   <div>
     <pre class="term" aria-label="A session: a key is created, allowed at GitHub, used, and its log read"><code><span class="c"># A key made inside the Enclave. It signs with the screen locked; the line printed is what GitHub takes.</span>
-<span class="p">$</span> taciturn key create bot -use locked -peers path=/usr/bin/ssh,path=/usr/bin/ssh-keygen
+<span class="p">$</span> taciturn key create bot -kind enclave-p256 -use locked -peers path=/usr/bin/ssh,path=/usr/bin/ssh-keygen
 <span class="c"># GitHub's host keys, to pin. Compare them with the fingerprints GitHub publishes.</span>
 <span class="p">$</span> ssh-keyscan github.com &gt; github.keys 2&gt;/dev/null
 <span class="c"># bot may authenticate to github.com as git, and nowhere else.</span>
@@ -71,8 +71,8 @@
     <h2>Why taciturn</h2>
     <div class="pillars">
       <div>
-        <h3>The key never leaves the Mac</h3>
-        <p>The Secure Enclave makes the key and keeps it: ECDSA P-256, the one curve it implements, with no export path at all. The key is an item in the data-protection keychain under taciturn's own access group, so a process not signed with that group cannot even see it, and the agent's socket is the only road to it. A disk image, a backup or another Mac gets nothing: the material is wrapped by this Enclave and unwraps nowhere else.</p>
+        <h3>The Enclave holds the key, or the key that decrypts it</h3>
+        <p>A key's kind is chosen when it is made. <code>enclave-p256</code> is ECDSA P-256, the one curve the Enclave signs with: the Enclave makes the key and keeps it, with no export path at all. <code>wrapped-p521</code> is ECDSA P-521, for where a larger curve is wanted: it is kept encrypted to an Enclave key made for it alone, and decrypted in the agent's process for the time of one signature. That costs what the first kind does not: the key is in the agent's memory while it signs, whoever can sign code with taciturn's access group can decrypt it, nothing is claimed against root, and at rest it is as strong as P-256, the curve that encrypts it, and no stronger. A disk image, a backup or another Mac gets nothing while P-256 holds: a key of either kind opens only with this Mac's Enclave.</p>
       </div>
       <div>
         <h3>A signature only for what the key may do</h3>
@@ -97,15 +97,15 @@
       <dt>The agent</dt>
       <dd>One binary, <code>taciturn</code>, running as a user LaunchAgent, <code>org.forkcloser.taciturn</code>, on a fixed socket, <code>~/Library/Application Support/taciturn/agent.sock</code>. <code>taciturn install</code> writes the LaunchAgent and starts it; <code>taciturn status</code> and <code>taciturn doctor</code> report on it. It ships as <code>Taciturn.app</code>, signed with a Developer ID, because the keychain access group needs a signed bundle: a command-line tool that happens to live in one, run by path, never through the Finder.</dd>
       <dt>Keys</dt>
-      <dd>Made in the Enclave by <code>taciturn key create</code>, each with a class chosen at creation: <code>locked</code>, which signs while the screen is locked, until the next boot, or <code>unlocked</code>, which signs only while the session is unlocked. The key lives in the keychain, labelled by its fingerprint; what is on disk under <code>~/Library/Application Support/taciturn/keys</code> is a record of name, class, public key and policy, with no key material.</dd>
+      <dd>Made by <code>taciturn key create</code>, each with a kind and a class chosen at creation. The class is <code>locked</code>, which signs while the screen is locked, until the next boot, or <code>unlocked</code>, which signs only while the session is unlocked. The Enclave key of either kind lives in the data-protection keychain under taciturn's own access group, where a process not signed with that group cannot even see it; what is on disk under <code>~/Library/Application Support/taciturn/keys</code> is a record of name, class, public key and policy, and for a wrapped key the encrypted key: no key material in the clear.</dd>
       <dt>Policy</dt>
       <dd>Three lists per key. Destinations: a user, a host, and the host's keys copied from a known_hosts file by <code>taciturn key allow</code>; the keys are the truth, since the protocol carries the server's key and never its name. Namespaces: what <code>taciturn key sshsig</code> allowed. Peers: who may ask, as <code>any</code>, a <code>path=</code> glob on the executable, or an Apple code-signing requirement, stated at creation and edited by <code>taciturn key peers</code>. The agent reads the store on every request, so an edit from the shell is live at the next request, with no reload and no second copy of the state.</dd>
       <dt>The log</dt>
       <dd>JSON lines in <code>~/Library/Logs/org.forkcloser.taciturn/audit.log</code>, the agent's only output: time, connection, peer process, request, key, binding, outcome and rule.</dd>
       <dt>Unattended sessions</dt>
-      <dd>A sandboxed session reaches the socket and nothing else: the Enclave is unreachable from inside the sandbox, so a session that could read the key record still could not use it. The session's <code>ssh</code> is pointed at the socket with <code>IdentityAgent</code>, or <code>SSH_AUTH_SOCK</code>, and a <code>locked</code> key keeps signing after the screen locks, which is when unattended work happens. The client must be OpenSSH 8.9 or later, Apple's included: a client that does not bind the connection gets no authentication signature.</dd>
+      <dd>A sandboxed session reaches the socket and not the Enclave: it uses a key through the agent, inside the key's policy, and cannot make a key, use one without the agent or take one out, even if it could read the key records. What it can do is destroy one: the binary of an earlier release, still public and signed, deletes a key's keychain item from inside the sandbox. Nothing is signed by that and nothing leaves the Mac; the key is gone and a new one has to be made. The session's <code>ssh</code> is pointed at the socket with <code>IdentityAgent</code>, or <code>SSH_AUTH_SOCK</code>, and a <code>locked</code> key keeps signing after the screen locks, which is when unattended work happens. The client must be OpenSSH 8.9 or later, Apple's included: a client that does not bind the connection gets no authentication signature.</dd>
       <dt>Rotation</dt>
-      <dd><code>taciturn key rotate</code> makes a successor in the Enclave with the same class and policy and serves both; <code>taciturn key signers</code> prints the allowed-signers line with its validity window, so commits the old key signed keep verifying and commits it signs after its retirement do not; <code>taciturn key retire</code> stops serving a key, <code>taciturn key delete</code> removes it and reminds you to revoke it on GitHub.</dd>
+      <dd><code>taciturn key rotate</code> makes a successor with the same class and policy, of the same kind unless <code>-kind</code> names the other, and serves both; <code>taciturn key signers</code> prints the allowed-signers line with its validity window, so commits the old key signed keep verifying and commits it signs after its retirement do not; <code>taciturn key retire</code> stops serving a key, <code>taciturn key delete</code> removes it and reminds you to revoke it on GitHub.</dd>
     </dl>
   </div>
 </section>
@@ -115,11 +115,11 @@
     <h2>Install</h2>
     <p class="intro">An Apple silicon Mac on macOS 15 or later. Clients: OpenSSH 8.9 or later; the <code>ssh</code> and <code>ssh-keygen</code> macOS ships qualify.</p>
     <pre class="term"><code><span class="c"># The one release asset: the bundle and nothing else.</span>
-<span class="p">$</span> curl -LO https://github.com/forkcloser/taciturn/releases/download/v0.4.0/taciturn_0.4.0_darwin_arm64.tar.gz
-<span class="c"># The attestation GitHub recorded when the release was built, checked against this repository and the workflow that signed it.</span>
-<span class="p">$</span> gh attestation verify taciturn_0.4.0_darwin_arm64.tar.gz --repo forkcloser/taciturn --signer-workflow farcloser/limen/.github/workflows/limen-release-apple.yaml
+<span class="p">$</span> curl -LO https://github.com/forkcloser/taciturn/releases/download/v0.5.0/taciturn_0.5.0_darwin_arm64.tar.gz
+<span class="c"># The attestation GitHub recorded when the release was built, checked against this repository, the tag and the workflow that signed it.</span>
+<span class="p">$</span> gh attestation verify taciturn_0.5.0_darwin_arm64.tar.gz --repo forkcloser/taciturn --source-ref refs/tags/v0.5.0 --signer-workflow farcloser/limen/.github/workflows/limen-release-apple.yaml
 <span class="c"># The bundle, in a folder that stays put: the LaunchAgent runs it by its real path.</span>
-<span class="p">$</span> mkdir -p ~/Applications &amp;&amp; tar -xzf taciturn_0.4.0_darwin_arm64.tar.gz -C ~/Applications
+<span class="p">$</span> mkdir -p ~/Applications &amp;&amp; tar -xzf taciturn_0.5.0_darwin_arm64.tar.gz -C ~/Applications
 <span class="c"># The commands on this page assume the binary on your PATH.</span>
 <span class="p">$</span> export PATH="$HOME/Applications/Taciturn.app/Contents/MacOS:$PATH"
 <span class="c"># The LaunchAgent, written and started.</span>
@@ -129,9 +129,9 @@
     <p>Download with <code>curl</code>, as above, not a browser: the bundle is signed but not notarized, and a browser download carries the quarantine flag that Gatekeeper acts on. Upgrading is the same steps with the new version, then <code>taciturn install</code> again, since the LaunchAgent names the binary's path.</p>
     <h3>Without gh</h3>
     <p>The checksums file is signed keyless by the workflow the release runs on, and verifies with cosign against that workflow, this repository and the tag; then the archive verifies against the file.</p>
-    <pre class="term"><code><span class="p">$</span> curl -LO https://github.com/forkcloser/taciturn/releases/download/v0.4.0/checksums.txt
-<span class="p">$</span> curl -LO https://github.com/forkcloser/taciturn/releases/download/v0.4.0/checksums.txt.sigstore.json
-<span class="p">$</span> cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github\.com/farcloser/limen/\.github/workflows/limen-release-apple\.yaml@' --certificate-github-workflow-repository forkcloser/taciturn --certificate-github-workflow-ref refs/tags/v0.4.0 checksums.txt
+    <pre class="term"><code><span class="p">$</span> curl -LO https://github.com/forkcloser/taciturn/releases/download/v0.5.0/checksums.txt
+<span class="p">$</span> curl -LO https://github.com/forkcloser/taciturn/releases/download/v0.5.0/checksums.txt.sigstore.json
+<span class="p">$</span> cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github\.com/farcloser/limen/\.github/workflows/limen-release-apple\.yaml@' --certificate-github-workflow-repository forkcloser/taciturn --certificate-github-workflow-ref refs/tags/v0.5.0 checksums.txt
 <span class="p">$</span> shasum -a 256 --ignore-missing -c checksums.txt</code></pre>
     <p>For aqua users, taciturn is pinned as a <code>github_release</code> package with GitHub artifact attestation; the registry entry is in <a href="https://github.com/farcloser/limen-install">farcloser/limen-install</a>.</p>
   </div>
@@ -145,7 +145,7 @@
       <table class="compare" role="table">
         <thead role="rowgroup"><tr role="row"><th role="columnheader">&nbsp;</th><th role="columnheader"><code>ssh-agent</code></th><th role="columnheader">Secretive</th><th role="columnheader">taciturn</th></tr></thead>
         <tbody role="rowgroup">
-          <tr role="row"><th role="rowheader" scope="row">Where the key is</th><td role="cell" data-product="ssh-agent">Loaded from a key file by <code>ssh-add</code>, or on a FIDO or PKCS#11 token.</td><td role="cell" data-product="Secretive">The Secure Enclave, or a smart card; no export, by design.</td><td role="cell" data-product="taciturn">The Secure Enclave; the keychain item is visible only to code signed with taciturn's access group.</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Where the key is</th><td role="cell" data-product="ssh-agent">Loaded from a key file by <code>ssh-add</code>, or on a FIDO or PKCS#11 token.</td><td role="cell" data-product="Secretive">The Secure Enclave, or a smart card; no export, by design.</td><td role="cell" data-product="taciturn">The Secure Enclave, or on disk encrypted to an Enclave key; the keychain item is visible only to code signed with taciturn's access group.</td></tr>
           <tr role="row"><th role="rowheader" scope="row">Where it may be used</th><td role="cell" data-product="ssh-agent">Anywhere, unless the key was added with <code>ssh-add -h</code> destination constraints; by default it was not.</td><td role="cell" data-product="Secretive">Anywhere the client offers it, optionally behind Touch ID or Apple Watch; the agent checks no destination.</td><td role="cell" data-product="taciturn">The hosts, users and namespaces in the key's policy; at any other host the key is not offered.</td></tr>
           <tr role="row"><th role="rowheader" scope="row">Through a forwarded agent</th><td role="cell" data-product="ssh-agent">Yes, unless constrained with <code>-h</code>.</td><td role="cell" data-product="Secretive">Yes: the binding that would reveal forwarding is not processed.</td><td role="cell" data-product="taciturn">Never: on a forwarding binding every key is hidden and every signature refused.</td></tr>
           <tr role="row"><th role="rowheader" scope="row">With the screen locked</th><td role="cell" data-product="ssh-agent">Not affected: the keys are in a process of yours, not behind the lock.</td><td role="cell" data-product="Secretive">No: the agent refuses once the screen locks.</td><td role="cell" data-product="taciturn">Yes, for a key created <code>-use locked</code>, until the next boot.</td></tr>
