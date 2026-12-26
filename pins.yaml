@@ -13,6 +13,6 @@ pins:
     url: https://github.com/forkcloser/taciturn/releases/download/v${version}/taciturn_${version}_darwin_arm64.tar.gz
     verify: github-attestation forkcloser/taciturn farcloser/limen/.github/workflows/limen-release-apple.yaml refs/tags/v${version}
     digest:
-      version: 0.4.0
-      source: 934fa3028f53dbd1497876056a91fb15565d8417b8288e7835869e9b855950bc
-      sha256: 90007a17f7114f06540fcfa1add946f316f6e10555961c20177c5f35c1ddaeaf
+      version: 0.5.0
+      source: 5feedebf9415821456cb687c66f1c52e9e1d83b8d21b12071b981fb185034125
+      sha256: 936572ca9dec3dcf8556b1b804c512a79ad8052d7baa02cff88b506155725ba5
