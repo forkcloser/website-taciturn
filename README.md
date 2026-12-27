@@ -1,7 +1,7 @@
 # website-taciturn
 
-The website for [taciturn](https://github.com/forkcloser/taciturn), an ssh-agent for keys in
-the Mac's Secure Enclave. One page, static, no build step, served at
+The website for [taciturn](https://github.com/forkcloser/taciturn), an ssh-agent for keys held
+by the Mac's Secure Enclave, or encrypted to it. One page, static, no build step, served at
 https://taciturn.forkcloser.org/.
 
 ## Layout
